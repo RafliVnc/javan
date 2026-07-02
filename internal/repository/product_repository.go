@@ -18,6 +18,7 @@ type ProductRepository interface {
 	FindById(db *gorm.DB, id int) (*entity.Product, error)
 	BatchFindById(db *gorm.DB, ids []int) ([]entity.Product, error)
 	BatchUpdateAvailableStock(db *gorm.DB, updates map[int]int) error
+	FindAllWithMutation(db *gorm.DB, request *model.FindAllProductWithMutationRequest) ([]entity.Product, int64, error)
 }
 
 type ProductRepositoryImpl struct {
@@ -110,4 +111,45 @@ func (r *ProductRepositoryImpl) BatchUpdateAvailableStock(db *gorm.DB, updates m
 	return db.Model(&entity.Product{}).
 		Where("id IN ?", ids).
 		Update("availableStock", gorm.Expr(caseStmt.String(), args...)).Error
+}
+
+func (r *ProductRepositoryImpl) FindAllWithMutation(db *gorm.DB, request *model.FindAllProductWithMutationRequest) ([]entity.Product, int64, error) {
+	var Products []entity.Product
+	var total int64
+
+	query := db.Model(new(entity.Product)).Scopes(r.filterProduct(&model.FindAllProductRequest{
+		Name:    request.Name,
+		Page:    request.Page,
+		PerPage: request.PerPage,
+	}))
+
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	dataQuery := db.Model(new(entity.Product)).
+		Preload("Mutations", func(tx *gorm.DB) *gorm.DB {
+			if request.StartDate != "" {
+				tx = tx.Where(`"date" >= ?`, request.StartDate)
+			}
+			if request.EndDate != "" {
+				tx = tx.Where(`"date" <= ?`, request.EndDate)
+			}
+			return tx.Order(`"date" DESC`)
+		}).
+		Scopes(r.filterProduct(&model.FindAllProductRequest{
+			Name:    request.Name,
+			Page:    request.Page,
+			PerPage: request.PerPage,
+		}))
+
+	if request.Page > 0 && request.PerPage > 0 {
+		dataQuery = dataQuery.Offset((request.Page - 1) * request.PerPage).Limit(request.PerPage)
+	}
+
+	if err := dataQuery.Find(&Products).Error; err != nil {
+		return nil, 0, err
+	}
+
+	return Products, total, nil
 }

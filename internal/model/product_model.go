@@ -30,3 +30,11 @@ type FindAllProductRequest struct {
 type FindByIdProductRequest struct {
 	ID int `json:"id" validate:"required,gt=0"`
 }
+
+type FindAllProductWithMutationRequest struct {
+	Name      string `query:"name"`
+	StartDate string `query:"startDate" validate:"omitempty,datetime=2006-01-02"`
+	EndDate   string `query:"endDate" validate:"omitempty,datetime=2006-01-02"`
+	Page      int    `query:"page" validate:"required,min=1"`
+	PerPage   int    `query:"perPage" validate:"required,min=1"`
+}

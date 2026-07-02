@@ -5,12 +5,12 @@ import (
 	"javan/internal/model"
 )
 
-func ToStockOutResponse(product *entity.StockOut) *model.StockOutResponse {
+func ToStockOutResponse(stockOut *entity.StockOut) *model.StockOutResponse {
 	return &model.StockOutResponse{
-		ID:          product.ID,
-		Date:        product.Date.Format("2006-01-02"),
-		ReferenceID: *product.ReferenceID,
-		Purpose:     product.Purpose,
-		Note:        product.Note,
+		ID:          stockOut.ID,
+		Date:        stockOut.Date.Format("2006-01-02"),
+		ReferenceID: *stockOut.ReferenceID,
+		Purpose:     stockOut.Purpose,
+		Note:        stockOut.Note,
 	}
 }

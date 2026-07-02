@@ -9,7 +9,7 @@ import (
 )
 
 type StockMutationRepository interface {
-	Create(db *gorm.DB, entity *entity.StockMutation) error
+	BatchCreateByProductId(db *gorm.DB, entities []entity.StockMutation) error
 	FindAll(db *gorm.DB, request *model.FindAllStockMutationRequest) ([]entity.StockMutation, int64, error)
 }
 
@@ -23,8 +23,11 @@ func NewStockMutationRepository(log *logrus.Logger) *StockMutationRepositoryImpl
 	}
 }
 
-func (r *StockMutationRepositoryImpl) Create(db *gorm.DB, entity *entity.StockMutation) error {
-	return db.Create(entity).Error
+func (r *StockMutationRepositoryImpl) BatchCreateByProductId(db *gorm.DB, entities []entity.StockMutation) error {
+	if err := db.Create(&entities).Error; err != nil {
+		return err
+	}
+	return nil
 }
 
 func (r *StockMutationRepositoryImpl) FindAll(db *gorm.DB, request *model.FindAllStockMutationRequest) ([]entity.StockMutation, int64, error) {

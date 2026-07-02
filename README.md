@@ -17,6 +17,7 @@ Javan is a Go REST API for simple inventory management. It manages products, inc
 - Product CRUD
 - Stock-in CRUD
 - Stock-out CRUD
+- Stock mutation history by product
 - Pagination support for list endpoints
 - OpenAPI specification in `api/apispec.json`
 - PostgreSQL migrations in `migrations/`
@@ -116,6 +117,22 @@ GET    /api/stockOut/{id}
 POST   /api/stockOut
 PUT    /api/stockOut/{id}
 DELETE /api/stockOut/{id}
+```
+
+### Stock Mutation
+
+```text
+GET    /api/stockMutation
+```
+
+Supported query parameters:
+
+```text
+page      required, minimum 1
+perPage   required, minimum 1
+name      optional product name filter
+startDate optional mutation start date, format YYYY-MM-DD
+endDate   optional mutation end date, format YYYY-MM-DD
 ```
 
 For full request and response schemas, see:

@@ -9,11 +9,12 @@ import (
 )
 
 type RouteConfig struct {
-	App                *fiber.App
-	ProductController  *http.ProductController
-	StockInController  *http.StockInController
-	StockOutController *http.StockOutController
-	Config             *viper.Viper
+	App                     *fiber.App
+	ProductController       *http.ProductController
+	StockInController       *http.StockInController
+	StockOutController      *http.StockOutController
+	StockMutationController *http.StockMutationController
+	Config                  *viper.Viper
 }
 
 func (c *RouteConfig) Setup() {
@@ -43,4 +44,7 @@ func (c *RouteConfig) Setup() {
 	c.App.Post("/api/stockOut", c.StockOutController.Create)
 	c.App.Put("/api/stockOut/:id", c.StockOutController.Update)
 	c.App.Delete("/api/stockOut/:id", c.StockOutController.Delete)
+
+	// stockMutation
+	c.App.Get("/api/stockMutation", c.StockMutationController.FindAll)
 }

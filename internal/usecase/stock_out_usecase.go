@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"javan/internal/entity"
+	"javan/internal/helper"
 	"javan/internal/model"
 	"javan/internal/model/converter"
 	"javan/internal/repository"
@@ -25,12 +26,13 @@ type StockOutUseCase interface {
 }
 
 type StockOutUseCaseImpl struct {
-	DB                     *gorm.DB
-	Log                    *logrus.Logger
-	Validate               *validator.Validate
-	StockOutRepository     repository.StockOutRepository
-	ProductRepository      repository.ProductRepository
-	StockOutItemRepository repository.StockOutItemRepository
+	DB                      *gorm.DB
+	Log                     *logrus.Logger
+	Validate                *validator.Validate
+	StockOutRepository      repository.StockOutRepository
+	ProductRepository       repository.ProductRepository
+	StockOutItemRepository  repository.StockOutItemRepository
+	StockMutationRepository repository.StockMutationRepository
 }
 
 func NewStockOutUseCase(db *gorm.DB,
@@ -39,14 +41,16 @@ func NewStockOutUseCase(db *gorm.DB,
 	StockOutRepository repository.StockOutRepository,
 	ProductRepository repository.ProductRepository,
 	StockOutItemRepository repository.StockOutItemRepository,
+	StockMutationRepository repository.StockMutationRepository,
 ) *StockOutUseCaseImpl {
 	return &StockOutUseCaseImpl{
-		DB:                     db,
-		Log:                    logger,
-		Validate:               validate,
-		StockOutRepository:     StockOutRepository,
-		ProductRepository:      ProductRepository,
-		StockOutItemRepository: StockOutItemRepository,
+		DB:                      db,
+		Log:                     logger,
+		Validate:                validate,
+		StockOutRepository:      StockOutRepository,
+		ProductRepository:       ProductRepository,
+		StockOutItemRepository:  StockOutItemRepository,
+		StockMutationRepository: StockMutationRepository,
 	}
 }
 
@@ -141,6 +145,14 @@ func (u *StockOutUseCaseImpl) Create(ctx context.Context, request *model.CreateS
 	if err := u.ProductRepository.BatchUpdateAvailableStock(tx, stockDelta); err != nil {
 		u.Log.Warnf("Failed update product stock : %+v", err)
 		return nil, fiber.ErrInternalServerError
+	}
+
+	mutations := helper.BuildStockMutations(helper.StockOutItemsToLike(items), entity.StockMutationTypeOut, StockOut.ID, date)
+	if len(mutations) > 0 {
+		if err := u.StockMutationRepository.BatchCreateByProductId(tx, mutations); err != nil {
+			u.Log.Warnf("Failed create stock mutation : %+v", err)
+			return nil, fiber.ErrInternalServerError
+		}
 	}
 
 	if err := tx.Commit().Error; err != nil {
@@ -280,6 +292,16 @@ func (u *StockOutUseCaseImpl) Update(ctx context.Context, request *model.UpdateS
 		}
 	}
 
+	mutations := helper.BuildStockMutations(helper.StockOutItemsToLike(StockOut.Items), entity.StockMutationTypeIn, request.ID, StockOut.Date)
+	mutations = append(mutations, helper.BuildStockMutations(helper.StockOutItemsToLike(items), entity.StockMutationTypeOut, request.ID, date)...)
+
+	if len(mutations) > 0 {
+		if err := u.StockMutationRepository.BatchCreateByProductId(tx, mutations); err != nil {
+			u.Log.Warnf("Failed create stock mutation : %+v", err)
+			return nil, fiber.ErrInternalServerError
+		}
+	}
+
 	if err := tx.Commit().Error; err != nil {
 		u.Log.WithFields(logrus.Fields{
 			"referenceID": StockOutNew.ReferenceID,
@@ -319,6 +341,26 @@ func (u *StockOutUseCaseImpl) Delete(ctx context.Context, request *model.DeleteS
 	if err := u.StockOutRepository.Delete(tx, request.ID); err != nil {
 		u.Log.WithError(err).Error("error deleting StockOut")
 		return fiber.ErrInternalServerError
+	}
+
+	stockDelta := make(map[int]int)
+	for _, item := range StockOut.Items {
+		stockDelta[item.ProductID] += item.Quantity
+	}
+
+	if len(stockDelta) > 0 {
+		if err := u.ProductRepository.BatchUpdateAvailableStock(tx, stockDelta); err != nil {
+			u.Log.Warnf("Failed update product stock : %+v", err)
+			return fiber.ErrInternalServerError
+		}
+
+		mutations := helper.BuildStockMutations(helper.StockOutItemsToLike(StockOut.Items), entity.StockMutationTypeIn, StockOut.ID, StockOut.Date)
+		if len(mutations) > 0 {
+			if err := u.StockMutationRepository.BatchCreateByProductId(tx, mutations); err != nil {
+				u.Log.Warnf("Failed create stock mutation : %+v", err)
+				return fiber.ErrInternalServerError
+			}
+		}
 	}
 
 	if err := tx.Commit().Error; err != nil {

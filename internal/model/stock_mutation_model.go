@@ -1,5 +1,7 @@
 package model
 
+import "time"
+
 type CreateStockMutationRequest struct {
 	Date        string `json:"date" validate:"required,datetime=2006-01-02"`
 	ProductId   int    `json:"productId" validate:"required,gt=0"`
@@ -9,12 +11,22 @@ type CreateStockMutationRequest struct {
 }
 
 type StockMutationResponse struct {
-	ID          int    `json:"id"`
-	Date        string `json:"date"`
-	ReferenceID int    `json:"referenceId"`
-	ProductID   int    `json:"productId"`
-	Quantity    int    `json:"quantity"`
-	Price       int    `json:"price"`
+	ID          int       `json:"id"`
+	Date        time.Time `json:"date"`
+	ProductID   int       `json:"productId"`
+	Quantity    int       `json:"quantity"`
+	Price       int       `json:"price"`
+	Type        string    `json:"type"`
+	ReferenceID int       `json:"referenceId"`
+}
+
+type ProductWithMutationResponse struct {
+	ID             int                     `json:"id"`
+	Name           string                  `json:"name"`
+	IsActive       bool                    `json:"isActive"`
+	AvailableStock int                     `json:"availableStock"`
+	HoldStock      int                     `json:"holdStock"`
+	Mutations      []StockMutationResponse `json:"mutations"`
 }
 
 type FindAllStockMutationRequest struct {

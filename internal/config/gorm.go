@@ -34,7 +34,7 @@ func NewDatabase(v *viper.Viper, log *logrus.Logger, isTest bool) *gorm.DB {
 	maxConnection := dbConfig.GetInt("pool.max")
 	maxLifeTimeConnection := dbConfig.GetInt("pool.lifetime")
 
-	dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%d sslmode=require TimeZone=Asia/Jakarta", host, username, password, database, port)
+	dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%d sslmode=disable TimeZone=Asia/Jakarta", host, username, password, database, port)
 
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{
 		Logger: logger.New(&logrusWriter{Logger: log}, logger.Config{

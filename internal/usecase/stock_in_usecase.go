@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"javan/internal/entity"
+	"javan/internal/helper"
 	"javan/internal/model"
 	"javan/internal/model/converter"
 	"javan/internal/repository"
@@ -120,6 +121,14 @@ func (u *StockInUseCaseImpl) Create(ctx context.Context, request *model.CreateSt
 			u.Log.Warnf("Failed update product stock : %+v", err)
 			return nil, fiber.ErrInternalServerError
 		}
+
+		mutations := helper.BuildStockMutations(helper.StockInItemsToLike(items), entity.StockMutationTypeIn, StockIn.ID, date)
+		if len(mutations) > 0 {
+			if err := u.StockMutationRepository.BatchCreateByProductId(tx, mutations); err != nil {
+				u.Log.Warnf("Failed create stock mutation : %+v", err)
+				return nil, fiber.ErrInternalServerError
+			}
+		}
 	}
 
 	if err := tx.Commit().Error; err != nil {
@@ -231,21 +240,32 @@ func (u *StockInUseCaseImpl) Update(ctx context.Context, request *model.UpdateSt
 	wasReceived := oldStatus == entity.StockInStatusReceived
 	isReceived := newStatus == entity.StockInStatusReceived
 
+	var mutations []entity.StockMutation
+
 	if wasReceived {
 		for _, oldItem := range StockIn.Items {
 			stockDelta[oldItem.ProductID] -= oldItem.Quantity
 		}
+		mutations = append(mutations, helper.BuildStockMutations(helper.StockInItemsToLike(StockIn.Items), entity.StockMutationTypeOut, request.ID, StockIn.Date)...)
 	}
 
 	if isReceived {
 		for _, item := range request.Items {
 			stockDelta[item.ProductId] += item.Quantity
 		}
+		mutations = append(mutations, helper.BuildStockMutations(helper.StockInItemsToLike(items), entity.StockMutationTypeIn, request.ID, date)...)
 	}
 
 	if len(stockDelta) > 0 {
 		if err := u.ProductRepository.BatchUpdateAvailableStock(tx, stockDelta); err != nil {
 			u.Log.Warnf("Failed update product stock : %+v", err)
+			return nil, fiber.ErrInternalServerError
+		}
+	}
+
+	if len(mutations) > 0 {
+		if err := u.StockMutationRepository.BatchCreateByProductId(tx, mutations); err != nil {
+			u.Log.Warnf("Failed create stock mutation : %+v", err)
 			return nil, fiber.ErrInternalServerError
 		}
 	}
@@ -289,6 +309,26 @@ func (u *StockInUseCaseImpl) Delete(ctx context.Context, request *model.DeleteSt
 	if err := u.StockInRepository.Delete(tx, request.ID); err != nil {
 		u.Log.WithError(err).Error("error deleting StockIn")
 		return fiber.ErrInternalServerError
+	}
+
+	if StockIn.Status == entity.StockInStatusReceived {
+		stockDelta := make(map[int]int)
+		for _, item := range StockIn.Items {
+			stockDelta[item.ProductID] -= item.Quantity
+		}
+
+		if err := u.ProductRepository.BatchUpdateAvailableStock(tx, stockDelta); err != nil {
+			u.Log.Warnf("Failed update product stock : %+v", err)
+			return fiber.ErrInternalServerError
+		}
+
+		mutations := helper.BuildStockMutations(helper.StockInItemsToLike(StockIn.Items), entity.StockMutationTypeOut, StockIn.ID, StockIn.Date)
+		if len(mutations) > 0 {
+			if err := u.StockMutationRepository.BatchCreateByProductId(tx, mutations); err != nil {
+				u.Log.Warnf("Failed create stock mutation : %+v", err)
+				return fiber.ErrInternalServerError
+			}
+		}
 	}
 
 	if err := tx.Commit().Error; err != nil {

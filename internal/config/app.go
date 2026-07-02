@@ -34,19 +34,22 @@ func Bootstrap(config *BootstrapConfig) {
 	// Uscase
 	productUseCase := usecase.NewProductUseCase(config.DB, config.Log, config.Validate, productRepository)
 	stockInUseCase := usecase.NewStockInUseCase(config.DB, config.Log, config.Validate, stockInRepository, productRepository, stockInItemRepository, stockMutationRepository)
-	stockOutUseCase := usecase.NewStockOutUseCase(config.DB, config.Log, config.Validate, stockOutRepository, productRepository, stockOutItemRepository)
+	stockOutUseCase := usecase.NewStockOutUseCase(config.DB, config.Log, config.Validate, stockOutRepository, productRepository, stockOutItemRepository, stockMutationRepository)
+	stockMutationUseCase := usecase.NewStockMutationUseCase(config.DB, config.Log, config.Validate, productRepository)
 
 	// Controller
 	productController := http.NewProductController(productUseCase, config.Log)
 	stockInController := http.NewStockInController(stockInUseCase, config.Log)
 	stockOutController := http.NewStockOutController(stockOutUseCase, config.Log)
+	stockMutationController := http.NewStockMutationController(stockMutationUseCase, config.Log)
 
 	routeConfig := route.RouteConfig{
-		App:                config.App,
-		ProductController:  productController,
-		StockInController:  stockInController,
-		StockOutController: stockOutController,
-		Config:             config.Config,
+		App:                     config.App,
+		ProductController:       productController,
+		StockInController:       stockInController,
+		StockOutController:      stockOutController,
+		StockMutationController: stockMutationController,
+		Config:                  config.Config,
 	}
 
 	routeConfig.Setup()
