@@ -1,0 +1,27 @@
+{
+  "app": {
+    "name": "javan"
+  },
+  "web": {
+    "prefork": false,
+    "port": 3000
+  },
+  "log": {
+    "level": 6
+  },
+  "database": {
+    "username": "rafli",
+    "password": "P@ssw0rd",
+    "host": "localhost",
+    "port": 54320,
+    "name": "javan",
+    "pool": {
+      "idle": 10,
+      "max": 100,
+      "lifetime": 300
+    }
+  },
+  "cors": {
+    "CORS_ALLOW_ORIGINS": "*"
+  }
+}
